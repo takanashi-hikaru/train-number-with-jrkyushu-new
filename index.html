@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>列車番号検索</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="operationInfo" class="normal">
+    <h2 id="operationTitle">平常運転</h2>
+    <p id="operationText">運行情報を読み込んでいます。</p>
+    <p id="operationUpdate">最終更新：--</p>
+  </div>
+
+  <main id="main">
+    <h1>列車番号検索</h1>
+    <section class="memberBox" id="memberBox">
+      <div class="panelHeading"><h2>会員メニュー</h2><span id="memberStatus">未ログイン</span></div>
+      <div id="memberGuest">
+        <label for="memberEmail">メールアドレス</label><input type="email" id="memberEmail" autocomplete="email" placeholder="メールアドレス">
+        <label for="memberPassword">パスワード（6文字以上）</label><input type="password" id="memberPassword" autocomplete="new-password" placeholder="パスワード">
+        <div class="buttonRow"><button onclick="memberSignUp()">新規会員登録</button><button class="subtleButton" onclick="memberLogin()">ログイン</button></div>
+        <p id="memberMessage" class="message">会員登録するとお気に入り・GPS駅ちか時刻表を利用できます。</p>
+      </div>
+      <div id="memberLoggedIn" hidden>
+        <p id="memberWelcome"></p>
+        <div class="buttonRow"><button class="subtleButton" onclick="showFavorites()">お気に入り一覧</button><button class="subtleButton" onclick="memberLogout()">ログアウト</button></div>
+        <div id="favoritesList"></div>
+      </div>
+    </section>
+    <div class="searchArea">
+      <label for="searchDate">検索する日付</label>
+      <input type="date" id="searchDate">
+      <div class="searchLine">
+        <input type="text" id="trainNo" list="trainSuggestions" placeholder="列車番号を入力してください" autocomplete="off">
+        <datalist id="trainSuggestions"></datalist>
+        <button onclick="searchTrain()">検索</button>
+      </div>
+    </div>
+    <p id="dataStatus" class="message">データを読み込んでいます...</p>
+    <div id="result"></div>
+
+    <section class="gpsSection" id="gpsSection">
+      <div id="gpsLocked">GPS駅ちか時刻表は会員限定機能です。ログインすると利用できます。</div>
+      <div id="gpsMemberContent" hidden>
+      <h2>GPS駅ちか時刻表</h2>
+      <button onclick="findNearbyStation()">現在地から最寄り駅を検索</button>
+      <div id="gpsResult"></div>
+      </div>
+    </section>
+
+    <footer>
+      <button id="adminOpenButton" class="subtleButton" onclick="openAdminLogin()">管理者ログイン</button>
+    </footer>
+  </main>
+
+  <section id="adminLoginPanel" class="panel" hidden>
+    <h2>管理者ログイン</h2>
+    <p>管理者に登録されたメールアドレスとパスワードを入力してください。</p>
+    <label for="adminEmail">管理用ID（メールアドレス）</label>
+    <input type="email" id="adminEmail" autocomplete="username" placeholder="管理者メールアドレス">
+    <label for="adminPassword">パスワード</label>
+    <input type="password" id="adminPassword" autocomplete="current-password" placeholder="パスワード">
+    <div class="buttonRow">
+      <button onclick="adminLogin()">ログイン</button>
+      <button class="subtleButton" onclick="closeAdminLogin()">閉じる</button>
+    </div>
+    <p id="adminLoginMessage" class="message"></p>
+  </section>
+
+  <section id="adminPanel" class="panel adminPanel" hidden>
+    <div class="panelHeading">
+      <h2>列車データ管理</h2>
+      <button class="subtleButton" onclick="adminLogout()">ログアウト</button>
+    </div>
+    <label for="adminTrainSelect">登録済み列車</label>
+    <select id="adminTrainSelect" onchange="loadAdminForm()"><option value="">新規登録</option></select>
+    <div class="buttonRow">
+      <button class="subtleButton" onclick="clearAdminForm()">新しい列車を登録</button>
+      <button class="subtleButton" onclick="addScheduleVariant()">施工日パターンを追加</button>
+    </div>
+    <label for="adminScheduleSelect">時刻表パターン</label>
+    <select id="adminScheduleSelect" onchange="chooseSchedule()"></select>
+    <label for="adminTrainNo">列車番号</label>
+    <input id="adminTrainNo" type="text" placeholder="例：9361D">
+    <label for="adminType">形式</label>
+    <input id="adminType" type="text" placeholder="例：キハ200形">
+    <label for="adminImages">画像ファイル名（1行に1つ）</label>
+    <textarea id="adminImages" rows="3" placeholder="train.webp"></textarea>
+    <h3>施工日・適用期間</h3>
+    <label for="validFrom">適用開始日</label>
+    <input id="validFrom" type="date">
+    <label for="validTo">適用終了日（終了日なしは空欄）</label>
+    <input id="validTo" type="date">
+    <label for="operationDates">特定の運転日（任意・YYYY-MM-DDを1行に1つ）</label>
+    <textarea id="operationDates" rows="4" placeholder="2026-12-20&#10;2026-12-27"></textarea>
+    <label for="adminTimetable">時刻表（JSON形式）</label>
+    <textarea id="adminTimetable" rows="12" spellcheck="false"></textarea>
+    <label for="adminNotes">備考（パターンの説明など）</label>
+    <input id="adminNotes" type="text" placeholder="例：土休日施工ダイヤ">
+    <h3>時刻表の公開範囲</h3>
+    <label for="scheduleVisibility">公開範囲</label>
+    <select id="scheduleVisibility"><option value="public">一般公開</option><option value="members">ログイン会員のみ</option><option value="selected">指定した会員・グループのみ</option></select>
+    <label for="scheduleAllowedUsers">閲覧を許可する会員ID（UUIDを1行に1つ）</label>
+    <textarea id="scheduleAllowedUsers" rows="3" placeholder="会員管理画面に表示されるUUID"></textarea>
+    <label for="scheduleAllowedGroups">閲覧を許可するグループID（UUIDを1行に1つ）</label>
+    <textarea id="scheduleAllowedGroups" rows="3" placeholder="グループID"></textarea>
+    <p class="message">停車駅ごとの公開範囲は、時刻表JSONの各行に visibility を追加します。public / members / selected が指定できます。selected の場合は allowed_user_ids と allowed_group_ids も指定できます。</p>
+    <div class="buttonRow">
+      <button onclick="saveTrain()">保存</button>
+      <button class="dangerButton" onclick="deleteTrain()">列車を削除</button>
+    </div>
+    <hr>
+    <h3>既存データの一括取り込み</h3>
+    <p>同梱の legacy-trains.json を選ぶと、元の列車データをSupabaseへ登録できます。すでに取り込み済みの場合は重複するので実行しないでください。</p>
+    <input type="file" id="legacyJsonFile" accept="application/json" onchange="importLegacyJson(this.files[0])">
+    <hr><h3>会員・グループ管理</h3>
+    <button class="subtleButton" onclick="loadMemberAdmin()">会員一覧を更新</button>
+    <div id="memberAdminList"></div>
+    <label for="newGroupName">新しいグループ名</label><input id="newGroupName" placeholder="例：特別時刻表閲覧メンバー">
+    <button onclick="createMemberGroup()">グループ作成</button>
+    <div id="groupAdminList"></div>
+    <p id="adminMessage" class="message"></p>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="stations-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
